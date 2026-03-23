@@ -1,0 +1,87 @@
+import { useTheme } from "@/components/theme-provider"
+import { TranscriptionSettings } from "@/components/transcription-settings"
+import { useSettings } from "@/hooks/use-settings"
+import { recordingsCollection } from "@/lib/recordings-collection"
+import { useLiveQuery } from "@tanstack/react-db"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Trash2Icon } from "lucide-react"
+
+export function SettingsPage() {
+  const [settings, setSettings] = useSettings()
+  const { theme, setTheme } = useTheme()
+
+  const { data } = useLiveQuery((q) =>
+    q.from({ r: recordingsCollection })
+  )
+  const recordings = data as unknown as Array<{ id: string }> | undefined
+
+  const handleClearAll = () => {
+    for (const r of recordings ?? []) {
+      recordingsCollection.delete(r.id)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Default Transcription Settings</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <TranscriptionSettings
+            settings={settings}
+            onChange={(s) => setSettings(s)}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <Label>Theme</Label>
+            <Select
+              value={theme}
+              onValueChange={(v) => {
+                if (v) setTheme(v as "light" | "dark" | "system")
+              }}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="light">Light</SelectItem>
+                <SelectItem value="dark">Dark</SelectItem>
+                <SelectItem value="system">System</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Separator />
+
+      <Button
+        variant="destructive"
+        className="w-full"
+        onClick={handleClearAll}
+        disabled={!recordings?.length}
+      >
+        <Trash2Icon className="size-4" />
+        Clear All Recordings ({recordings?.length ?? 0})
+      </Button>
+    </div>
+  )
+}
