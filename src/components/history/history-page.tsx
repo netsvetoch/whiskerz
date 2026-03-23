@@ -2,10 +2,13 @@ import { useLiveQuery } from "@tanstack/react-db"
 import { AnimatePresence, motion } from "motion/react"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import { RecordingCard } from "@/components/history/recording-card"
+import { useSync } from "@/hooks/use-sync"
 import type { Recording } from "@/types/recording"
 import { MicIcon } from "lucide-react"
 
 export function HistoryPage() {
+  const { config: syncConfig, state: syncState } = useSync()
+
   // The query returns Recording[] directly for single-collection from()
   const { data } = useLiveQuery((q) =>
     q.from({ r: recordingsCollection })
@@ -40,7 +43,11 @@ export function HistoryPage() {
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
           >
-            <RecordingCard recording={recording} />
+            <RecordingCard
+              recording={recording}
+              syncConfig={syncConfig}
+              syncInProgress={syncState.syncInProgress}
+            />
           </motion.div>
         ))}
       </AnimatePresence>

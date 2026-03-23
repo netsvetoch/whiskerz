@@ -2,10 +2,12 @@ import { useState, useSyncExternalStore } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   CheckIcon,
+  CheckCheckIcon,
   ClipboardIcon,
   DownloadIcon,
   Trash2Icon,
   AlertCircleIcon,
+  Loader2Icon,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +25,7 @@ import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
 import { downloadAudio } from "@/lib/sync/s3-client"
 import { loadSyncConfig } from "@/lib/sync/sync-config"
 import type { Recording } from "@/types/recording"
+import type { SyncConfig } from "@/lib/sync/types"
 
 const smQuery =
   typeof window !== "undefined" ? window.matchMedia("(min-width: 640px)") : null
@@ -90,6 +93,22 @@ function DownloadButton({ text, format }: { text: string; format: string }) {
   )
 }
 
+type SyncStatus = "synced" | "pending" | "disabled"
+
+function getSyncStatuses(recording: Recording, config: SyncConfig) {
+  const s3: SyncStatus = !config.s3Endpoint
+    ? "disabled"
+    : recording.s3Key
+      ? "synced"
+      : "pending"
+  const caldav: SyncStatus = !config.caldavUrl
+    ? "disabled"
+    : recording.syncedAt
+      ? "synced"
+      : "pending"
+  return { s3, caldav }
+}
+
 function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ["audio", s3Key],
@@ -104,13 +123,54 @@ function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
   })
 }
 
-export function RecordingCard({ recording }: { recording: Recording }) {
+function SyncIcon({
+  s3,
+  caldav,
+  syncInProgress,
+}: {
+  s3: SyncStatus
+  caldav: SyncStatus
+  syncInProgress: boolean
+}) {
+  const s3Done = s3 === "synced" || s3 === "disabled"
+  const caldavDone = caldav === "synced" || caldav === "disabled"
+  const bothDone = s3Done && caldavDone
+  const bothSynced = s3 === "synced" && caldav === "synced"
+
+  if (syncInProgress && !bothDone) {
+    return <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
+  }
+  if (bothSynced) {
+    return <CheckCheckIcon className="size-3.5 text-primary" />
+  }
+  if (s3 === "synced" || caldav === "synced") {
+    return <CheckIcon className="size-3.5 text-primary" />
+  }
+  return null
+}
+
+const syncStatusLabel: Record<SyncStatus, string> = {
+  synced: "synced",
+  pending: "pending",
+  disabled: "disabled",
+}
+
+export function RecordingCard({
+  recording,
+  syncConfig,
+  syncInProgress,
+}: {
+  recording: Recording
+  syncConfig: SyncConfig
+  syncInProgress: boolean
+}) {
   const [open, setOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const { data: audioUrl, isLoading: audioLoading } = useAudioUrl(
     recording.s3Key,
     open,
   )
+  const { s3, caldav } = getSyncStatuses(recording, syncConfig)
 
   const title =
     recording.title ||
@@ -159,6 +219,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
                 <Badge variant="outline" className="text-[10px]">
                   {recording.outputFormat}
                 </Badge>
+                {syncConfig.enabled && <SyncIcon s3={s3} caldav={caldav} syncInProgress={syncInProgress} />}
               </div>
             </div>
           </div>
@@ -202,29 +263,63 @@ export function RecordingCard({ recording }: { recording: Recording }) {
             </pre>
           </div>
 
-          <SheetFooter className="flex-row items-center justify-between border-t pt-4">
-            <div className="flex gap-1">
-              {recording.result && (
-                <>
-                  <CopyButton text={recording.result} />
-                  <DownloadButton
-                    text={recording.result}
-                    format={recording.outputFormat}
-                  />
-                </>
-              )}
+          <SheetFooter className="flex-col gap-3 border-t pt-4">
+            {syncConfig.enabled && (
+              <div className="flex w-full gap-4 text-xs text-muted-foreground">
+                <span>
+                  S3:{" "}
+                  <span
+                    className={
+                      s3 === "synced"
+                        ? "text-primary"
+                        : s3 === "pending"
+                          ? "text-yellow-500"
+                          : ""
+                    }
+                  >
+                    {syncStatusLabel[s3]}
+                  </span>
+                </span>
+                <span>
+                  CalDAV:{" "}
+                  <span
+                    className={
+                      caldav === "synced"
+                        ? "text-primary"
+                        : caldav === "pending"
+                          ? "text-yellow-500"
+                          : ""
+                    }
+                  >
+                    {syncStatusLabel[caldav]}
+                  </span>
+                </span>
+              </div>
+            )}
+            <div className="flex w-full items-center justify-between">
+              <div className="flex gap-1">
+                {recording.result && (
+                  <>
+                    <CopyButton text={recording.result} />
+                    <DownloadButton
+                      text={recording.result}
+                      format={recording.outputFormat}
+                    />
+                  </>
+                )}
+              </div>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-destructive hover:text-destructive"
+                onClick={() => {
+                  handleDelete()
+                  setOpen(false)
+                }}
+              >
+                <Trash2Icon className="size-3.5" />
+              </Button>
             </div>
-            <Button
-              variant="ghost"
-              size="xs"
-              className="text-destructive hover:text-destructive"
-              onClick={() => {
-                handleDelete()
-                setOpen(false)
-              }}
-            >
-              <Trash2Icon className="size-3.5" />
-            </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
