@@ -58,9 +58,13 @@ export async function syncAll(
       const localRecordings = getRecordings()
       const localById = new Map(localRecordings.map((r) => [r.id, r]))
 
+      const remoteIds = new Set<string>()
+
       for (const entry of remoteEntries) {
         const parsed = parseVJournal(entry.data)
         if (!parsed || !parsed.recording.id) continue
+
+        remoteIds.add(parsed.recording.id)
 
         // Don't re-import recordings that the user deleted locally
         if (pendingDeleteIds.has(parsed.recording.id)) continue
@@ -113,6 +117,20 @@ export async function syncAll(
         }
       }
 
+      // Delete local recordings that were previously synced but no longer
+      // exist on the remote — another device deleted them.
+      for (const local of localRecordings) {
+        if (
+          local.syncedAt &&
+          !remoteIds.has(local.id) &&
+          !pendingDeleteIds.has(local.id) &&
+          local.status !== "processing"
+        ) {
+          await db.recordings.delete(local.id)
+          await db.audioQueue.delete(local.id)
+        }
+      }
+
       // Push phase: upload local recordings that need syncing
       const remoteById = new Map(
         remoteEntries
@@ -123,7 +141,7 @@ export async function syncAll(
           .filter((x): x is [string, string | undefined] => x !== null),
       )
 
-      const updatedRecordings = getRecordings()
+      const updatedRecordings = await db.recordings.toArray()
       for (const rec of updatedRecordings) {
         if (rec.status === "processing") continue
 
