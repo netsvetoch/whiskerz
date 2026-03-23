@@ -48,22 +48,24 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     const now = new Date().toISOString()
     const count = await db.recordings.count()
 
-    // Save metadata to IndexedDB
-    await db.recordings.add({
-      id,
-      createdAt: now,
-      durationMs: durationRef.current,
-      status: "processing",
-      settings,
-      outputFormat: settings.output,
-      title: `New recording #${count + 1}`,
-    })
+    // Atomic save: recording + queue in one transaction to prevent
+    // orphaned "processing" records if the page crashes mid-save
+    await db.transaction("rw", db.recordings, db.audioQueue, async () => {
+      await db.recordings.add({
+        id,
+        createdAt: now,
+        durationMs: durationRef.current,
+        status: "processing",
+        settings,
+        outputFormat: settings.output,
+        title: `New recording #${count + 1}`,
+      })
 
-    // Save audio blob to upload queue
-    await db.audioQueue.add({
-      recordingId: id,
-      blob,
-      createdAt: now,
+      await db.audioQueue.add({
+        recordingId: id,
+        blob,
+        createdAt: now,
+      })
     })
 
     onClose()

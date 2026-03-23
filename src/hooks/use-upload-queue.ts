@@ -29,6 +29,24 @@ export function useUploadQueue(onDrained?: () => void) {
   return { pending: queue.length, online }
 }
 
+/** Try S3 upload if enabled. Returns true if upload succeeded or is not needed. */
+async function tryS3Upload(
+  item: { recordingId: string; blob: Blob },
+  recording: { s3Key?: string },
+): Promise<boolean> {
+  const syncConfig = loadSyncConfig()
+  if (!syncConfig.enabled || !syncConfig.s3Endpoint || recording.s3Key) {
+    return true // not needed
+  }
+  try {
+    const key = await uploadAudio(syncConfig, item.recordingId, item.blob)
+    await db.recordings.update(item.recordingId, { s3Key: key })
+    return true
+  } catch {
+    return false // keep blob for retry
+  }
+}
+
 async function processQueue() {
   const items = await db.audioQueue.toArray()
 
@@ -36,6 +54,15 @@ async function processQueue() {
     const recording = await db.recordings.get(item.recordingId)
     if (!recording) {
       await db.audioQueue.delete(item.recordingId)
+      continue
+    }
+
+    // Already transcribed (e.g. page reloaded after ASR but before queue cleanup)
+    // or errored — skip ASR, but still try pending S3 upload
+    if (recording.status === "done" || recording.status === "error") {
+      if (await tryS3Upload(item, recording)) {
+        await db.audioQueue.delete(item.recordingId)
+      }
       continue
     }
 
@@ -61,6 +88,13 @@ async function processQueue() {
           }),
         },
       })
+
+      // Check recording still exists (may have been deleted while ASR was in-flight)
+      const fresh = await db.recordings.get(item.recordingId)
+      if (!fresh) {
+        await db.audioQueue.delete(item.recordingId)
+        continue
+      }
 
       if (error) {
         const msg =
@@ -90,19 +124,10 @@ async function processQueue() {
         toast.success("Transcription complete")
       }
 
-      // Upload to S3 if sync is enabled
-      const syncConfig = loadSyncConfig()
-      if (syncConfig.enabled && syncConfig.s3Endpoint && !recording.s3Key) {
-        try {
-          const key = await uploadAudio(syncConfig, item.recordingId, item.blob)
-          await db.recordings.update(item.recordingId, { s3Key: key })
-        } catch {
-          // S3 failure is non-fatal, don't block queue
-        }
+      // Try S3 upload; keep blob in queue if it fails
+      if (await tryS3Upload(item, fresh)) {
+        await db.audioQueue.delete(item.recordingId)
       }
-
-      // Remove from queue regardless of ASR success/error (don't retry errors)
-      await db.audioQueue.delete(item.recordingId)
     } catch {
       // Network error — stop processing, will retry when back online
       break

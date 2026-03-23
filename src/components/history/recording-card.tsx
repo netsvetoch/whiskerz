@@ -211,10 +211,39 @@ export function RecordingCard({
         ? "Error"
         : "Recording")
 
-  const handleDelete = () => {
-    deleteRecordingRemote(loadSyncConfig(), recording).catch(() => {})
-    db.recordings.delete(recording.id)
-    db.audioQueue.delete(recording.id)
+  const handleDelete = async () => {
+    const config = loadSyncConfig()
+    const needsRemoteDelete =
+      config.enabled &&
+      ((recording.s3Key && config.s3Endpoint) ||
+        (recording.syncedAt && config.caldavUrl))
+
+    // Atomic local delete + queue pending remote delete if needed
+    await db.transaction(
+      "rw",
+      db.recordings,
+      db.audioQueue,
+      db.pendingDeletes,
+      async () => {
+        if (needsRemoteDelete) {
+          await db.pendingDeletes.put({
+            id: recording.id,
+            s3Key: recording.s3Key,
+            syncedAt: recording.syncedAt,
+            createdAt: new Date().toISOString(),
+          })
+        }
+        await db.recordings.delete(recording.id)
+        await db.audioQueue.delete(recording.id)
+      },
+    )
+
+    // Try remote delete immediately (non-blocking)
+    if (needsRemoteDelete) {
+      deleteRecordingRemote(config, recording)
+        .then(() => db.pendingDeletes.delete(recording.id))
+        .catch(() => {})
+    }
   }
 
   const isProcessing = recording.status === "processing"

@@ -26,11 +26,39 @@ export function SettingsPage() {
   const recordings = useLiveQuery(() => db.recordings.toArray()) ?? []
 
   const handleClearAll = async () => {
-    for (const r of recordings) {
-      deleteRecordingRemote(syncConfig, r).catch(() => {})
+    // Queue pending remote deletes for recordings that need cleanup
+    const needsRemote = recordings.filter(
+      (r) =>
+        syncConfig.enabled &&
+        ((r.s3Key && syncConfig.s3Endpoint) ||
+          (r.syncedAt && syncConfig.caldavUrl)),
+    )
+
+    await db.transaction(
+      "rw",
+      db.recordings,
+      db.audioQueue,
+      db.pendingDeletes,
+      async () => {
+        for (const r of needsRemote) {
+          await db.pendingDeletes.put({
+            id: r.id,
+            s3Key: r.s3Key,
+            syncedAt: r.syncedAt,
+            createdAt: new Date().toISOString(),
+          })
+        }
+        await db.recordings.clear()
+        await db.audioQueue.clear()
+      },
+    )
+
+    // Try remote deletes immediately (non-blocking)
+    for (const r of needsRemote) {
+      deleteRecordingRemote(syncConfig, r)
+        .then(() => db.pendingDeletes.delete(r.id))
+        .catch(() => {})
     }
-    await db.recordings.clear()
-    await db.audioQueue.clear()
   }
 
   return (

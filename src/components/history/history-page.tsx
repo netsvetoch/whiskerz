@@ -5,11 +5,13 @@ import { RecordingCard } from "@/components/history/recording-card"
 import { NetworkAlert } from "@/components/network-alert"
 import { useSync } from "@/hooks/use-sync"
 import { useUploadQueue } from "@/hooks/use-upload-queue"
+import { useDeleteQueue } from "@/hooks/use-delete-queue"
 import { MicIcon } from "lucide-react"
 
 export function HistoryPage() {
   const { config: syncConfig, state: syncState, syncNow } = useSync()
   const { pending, online } = useUploadQueue(syncNow)
+  useDeleteQueue()
 
   const recordings = useLiveQuery(() =>
     db.recordings.orderBy("createdAt").reverse().toArray(),

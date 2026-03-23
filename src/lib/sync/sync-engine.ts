@@ -50,12 +50,20 @@ export async function syncAll(
       // Pull phase: fetch remote journals and merge into local
       const remoteEntries = await listJournals(config)
 
+      // Skip recordings that are pending remote deletion
+      const pendingDeleteIds = new Set(
+        (await db.pendingDeletes.toArray()).map((d) => d.id),
+      )
+
       const localRecordings = getRecordings()
       const localById = new Map(localRecordings.map((r) => [r.id, r]))
 
       for (const entry of remoteEntries) {
         const parsed = parseVJournal(entry.data)
         if (!parsed || !parsed.recording.id) continue
+
+        // Don't re-import recordings that the user deleted locally
+        if (pendingDeleteIds.has(parsed.recording.id)) continue
 
         const local = localById.get(parsed.recording.id)
 
