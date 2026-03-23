@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import {
   CheckIcon,
   ClipboardIcon,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/sheet"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
+import { downloadAudio } from "@/lib/sync/s3-client"
 import { loadSyncConfig } from "@/lib/sync/sync-config"
 import type { Recording } from "@/types/recording"
 
@@ -77,8 +79,26 @@ function DownloadButton({ text, format }: { text: string; format: string }) {
   )
 }
 
+function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["audio", s3Key],
+    queryFn: async () => {
+      const config = loadSyncConfig()
+      if (!config) throw new Error("No sync config")
+      const blob = await downloadAudio(config, s3Key!)
+      return URL.createObjectURL(blob)
+    },
+    enabled: enabled && !!s3Key,
+    staleTime: Infinity,
+  })
+}
+
 export function RecordingCard({ recording }: { recording: Recording }) {
   const [open, setOpen] = useState(false)
+  const { data: audioUrl, isLoading: audioLoading } = useAudioUrl(
+    recording.s3Key,
+    open,
+  )
 
   const title =
     recording.title ||
@@ -157,6 +177,10 @@ export function RecordingCard({ recording }: { recording: Recording }) {
           </SheetHeader>
 
           <div className="flex-1 overflow-auto px-4">
+            {audioLoading && <Skeleton className="mb-4 h-[54px] w-full" />}
+            {audioUrl && (
+              <audio controls src={audioUrl} className="mb-4 w-full" />
+            )}
             <pre className="font-mono text-sm break-words whitespace-pre-wrap">
               {recording.result}
             </pre>
