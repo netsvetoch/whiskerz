@@ -1,4 +1,4 @@
-import { recordingsCollection } from "@/lib/recordings-collection"
+import { db } from "@/lib/db"
 import type { Recording } from "@/types/recording"
 import type { SyncConfig, SyncState } from "./types"
 import { listJournals, putJournal, deleteJournalByUid } from "./caldav-client"
@@ -61,7 +61,7 @@ export async function syncAll(
 
         if (!local) {
           // New remote recording — insert locally
-          recordingsCollection.insert({
+          db.recordings.add({
             id: parsed.recording.id,
             createdAt:
               parsed.recording.createdAt || new Date().toISOString(),
@@ -88,16 +88,19 @@ export async function syncAll(
           (!local.updatedAt || parsed.recording.updatedAt > local.updatedAt)
         ) {
           // Remote is newer — update local
-          recordingsCollection.update(local.id, (draft) => {
-            if (parsed.recording.result !== undefined)
-              draft.result = parsed.recording.result
-            if (parsed.recording.status)
-              draft.status = parsed.recording.status
-            if (parsed.recording.title !== undefined)
-              draft.title = parsed.recording.title
-            if (parsed.s3Key) draft.s3Key = parsed.s3Key
-            draft.syncedAt = new Date().toISOString()
-            draft.updatedAt = parsed.recording.updatedAt
+          await db.recordings.update(local.id, {
+            ...(parsed.recording.result !== undefined && {
+              result: parsed.recording.result,
+            }),
+            ...(parsed.recording.status && {
+              status: parsed.recording.status,
+            }),
+            ...(parsed.recording.title !== undefined && {
+              title: parsed.recording.title,
+            }),
+            ...(parsed.s3Key && { s3Key: parsed.s3Key }),
+            syncedAt: new Date().toISOString(),
+            updatedAt: parsed.recording.updatedAt,
           })
         }
       }
@@ -121,8 +124,8 @@ export async function syncAll(
           const ical = buildVJournal(rec, rec.s3Key || "")
           await putJournal(config, rec.id, ical)
 
-          recordingsCollection.update(rec.id, (draft) => {
-            draft.syncedAt = new Date().toISOString()
+          await db.recordings.update(rec.id, {
+            syncedAt: new Date().toISOString(),
           })
         }
       }

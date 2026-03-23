@@ -6,6 +6,8 @@ import {
   CloudOffIcon,
   Loader2Icon,
   RefreshCwIcon,
+  WifiOffIcon,
+  AlertCircleIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +30,7 @@ import {
 } from "@/lib/sync/caldav-client"
 import { headAudio } from "@/lib/sync/s3-client"
 import type { SyncConfig, SyncState } from "@/lib/sync/types"
+import { useNetworkStatus } from "@/hooks/use-network-status"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -47,6 +50,7 @@ export function SyncSettings({
   onConfigChange,
   onSyncNow,
 }: SyncSettingsProps) {
+  const online = useNetworkStatus()
   const [testingS3, setTestingS3] = useState(false)
   const [testingCaldav, setTestingCaldav] = useState(false)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
@@ -296,20 +300,29 @@ export function SyncSettings({
             </Button>
           </div>
 
-          {state.syncInProgress && !state.lastSyncAt ? (
-            <Skeleton className="h-4 w-40" />
-          ) : state.lastSyncAt ? (
-            <p className="text-xs text-muted-foreground">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">
               Last synced:{" "}
-              {new Date(state.lastSyncAt).toLocaleString()}
-            </p>
-          ) : null}
-
-          {state.lastError && (
-            <p className="text-xs text-destructive">
-              Error: {state.lastError}
-            </p>
-          )}
+              {state.syncInProgress && !state.lastSyncAt ? (
+                <Skeleton className="inline-block h-3 w-24 align-middle" />
+              ) : state.lastSyncAt ? (
+                new Date(state.lastSyncAt).toLocaleString()
+              ) : (
+                "never"
+              )}
+            </span>
+            {!online ? (
+              <span className="flex items-center gap-1 text-yellow-600 dark:text-yellow-400">
+                <WifiOffIcon className="size-3" />
+                Offline
+              </span>
+            ) : state.lastError ? (
+              <span className="flex items-center gap-1 text-destructive">
+                <AlertCircleIcon className="size-3" />
+                {state.lastError}
+              </span>
+            ) : null}
+          </div>
         </>
       )}
     </div>

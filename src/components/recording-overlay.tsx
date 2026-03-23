@@ -1,12 +1,8 @@
 import { useRef, useState } from "react"
-import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { SquareIcon, XIcon } from "lucide-react"
-import { asrAsrPostMutation } from "@/shared/api/autogen/@tanstack/react-query.gen"
 import { useSettings } from "@/hooks/use-settings"
-import { recordingsCollection } from "@/lib/recordings-collection"
-import { loadSyncConfig } from "@/lib/sync/sync-config"
-import { uploadAudio } from "@/lib/sync/s3-client"
+import { db } from "@/lib/db"
 import { Button } from "@/components/ui/button"
 import {
   RecordingWaveform,
@@ -33,42 +29,6 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
   const durationRef = useRef(0)
   const cancelledRef = useRef(false)
 
-  const recordingIdRef = useRef("")
-
-  const asrMutation = useMutation({
-    ...asrAsrPostMutation(),
-    onError: (err) => {
-      const msg =
-        err && typeof err === "object" && "detail" in err
-          ? String((err as { detail?: unknown }).detail)
-          : "Transcription failed"
-
-      recordingsCollection.update(recordingIdRef.current, (draft) => {
-        draft.status = "error"
-        draft.errorMessage = msg
-        draft.updatedAt = new Date().toISOString()
-      })
-
-      toast.error("Transcription failed", { description: msg })
-    },
-    onSuccess: (data) => {
-      const resultText =
-        typeof data === "string" ? data : JSON.stringify(data, null, 2)
-      const title = (typeof data === "string" ? data : "")
-        .slice(0, 60)
-        .trim()
-
-      recordingsCollection.update(recordingIdRef.current, (draft) => {
-        draft.status = "done"
-        draft.result = resultText
-        draft.title = title || undefined
-        draft.updatedAt = new Date().toISOString()
-      })
-
-      toast.success("Transcription complete")
-    },
-  })
-
   const handleRecordStart = () => {
     startTimeRef.current = Date.now()
     timerRef.current = setInterval(() => {
@@ -76,7 +36,7 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     }, 100)
   }
 
-  const handleRecordEnd = (blob: Blob) => {
+  const handleRecordEnd = async (blob: Blob) => {
     if (timerRef.current) clearInterval(timerRef.current)
 
     if (cancelledRef.current || blob.size === 0) {
@@ -85,50 +45,28 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     }
 
     const id = crypto.randomUUID()
-    recordingIdRef.current = id
+    const now = new Date().toISOString()
+    const count = await db.recordings.count()
 
-    recordingsCollection.insert({
+    // Save metadata to IndexedDB
+    await db.recordings.add({
       id,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
       durationMs: durationRef.current,
       status: "processing",
       settings,
       outputFormat: settings.output,
+      title: `New recording #${count + 1}`,
+    })
+
+    // Save audio blob to upload queue
+    await db.audioQueue.add({
+      recordingId: id,
+      blob,
+      createdAt: now,
     })
 
     onClose()
-
-    // Upload to S3 if sync is enabled
-    const syncConfig = loadSyncConfig()
-    if (syncConfig.enabled && syncConfig.s3Endpoint) {
-      uploadAudio(syncConfig, id, blob)
-        .then((key) => {
-          recordingsCollection.update(id, (draft) => {
-            draft.s3Key = key
-          })
-        })
-        .catch(() => {
-          // S3 upload failure is non-fatal
-        })
-    }
-
-    const ext = blob.type.includes("mp4") ? "mp4" : "webm"
-    const file = new File([blob], `recording.${ext}`, { type: blob.type })
-
-    asrMutation.mutate({
-      body: { audio_file: file },
-      query: {
-        task: settings.task,
-        ...(settings.language && { language: settings.language as never }),
-        output: settings.output,
-        vad_filter: settings.vadFilter,
-        word_timestamps: settings.wordTimestamps,
-        encode: settings.encode,
-        ...(settings.initialPrompt && {
-          initial_prompt: settings.initialPrompt,
-        }),
-      },
-    })
   }
 
   const handleStop = () => {

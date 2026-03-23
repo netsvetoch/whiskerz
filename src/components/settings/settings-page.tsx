@@ -3,10 +3,9 @@ import { TranscriptionSettings } from "@/components/transcription-settings"
 import { SyncSettings } from "@/components/settings/sync-settings"
 import { useSettings } from "@/hooks/use-settings"
 import { useSync } from "@/hooks/use-sync"
-import { recordingsCollection } from "@/lib/recordings-collection"
+import { db } from "@/lib/db"
 import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
-import { useLiveQuery } from "@tanstack/react-db"
-import type { Recording } from "@/types/recording"
+import { useLiveQuery } from "dexie-react-hooks"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -24,16 +23,14 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { config: syncConfig, setConfig: setSyncConfig, state: syncState, syncNow } = useSync()
 
-  const { data } = useLiveQuery((q) =>
-    q.from({ r: recordingsCollection })
-  )
-  const recordings = data as unknown as Recording[] | undefined
+  const recordings = useLiveQuery(() => db.recordings.toArray()) ?? []
 
-  const handleClearAll = () => {
-    for (const r of recordings ?? []) {
+  const handleClearAll = async () => {
+    for (const r of recordings) {
       deleteRecordingRemote(syncConfig, r).catch(() => {})
-      recordingsCollection.delete(r.id)
     }
+    await db.recordings.clear()
+    await db.audioQueue.clear()
   }
 
   return (

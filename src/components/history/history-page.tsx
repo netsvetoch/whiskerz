@@ -1,26 +1,23 @@
-import { useLiveQuery } from "@tanstack/react-db"
+import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "motion/react"
-import { recordingsCollection } from "@/lib/recordings-collection"
+import { db } from "@/lib/db"
 import { RecordingCard } from "@/components/history/recording-card"
+import { NetworkAlert } from "@/components/network-alert"
 import { useSync } from "@/hooks/use-sync"
-import type { Recording } from "@/types/recording"
+import { useUploadQueue } from "@/hooks/use-upload-queue"
 import { MicIcon } from "lucide-react"
 
 export function HistoryPage() {
-  const { config: syncConfig, state: syncState } = useSync()
+  const { config: syncConfig, state: syncState, syncNow } = useSync()
+  const { pending, online } = useUploadQueue(syncNow)
 
-  // The query returns Recording[] directly for single-collection from()
-  const { data } = useLiveQuery((q) =>
-    q.from({ r: recordingsCollection })
-  )
-  const recordings = data as unknown as Recording[] | undefined
-
-  const sorted = [...(recordings ?? [])].sort(
-    (a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  const recordings = useLiveQuery(() =>
+    db.recordings.orderBy("createdAt").reverse().toArray(),
   )
 
-  if (sorted.length === 0) {
+  if (!recordings) return null
+
+  if (recordings.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 pt-24 text-muted-foreground">
         <MicIcon className="size-12 opacity-30" />
@@ -34,8 +31,9 @@ export function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
+      {!online && pending > 0 && <NetworkAlert pending={pending} />}
       <AnimatePresence initial={false}>
-        {sorted.map((recording) => (
+        {recordings.map((recording) => (
           <motion.div
             key={recording.id}
             initial={{ opacity: 0, height: 0 }}

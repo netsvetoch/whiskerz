@@ -1,9 +1,10 @@
-import { useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   CheckIcon,
   CheckCheckIcon,
   ClipboardIcon,
+  CloudUploadIcon,
   DownloadIcon,
   Trash2Icon,
   AlertCircleIcon,
@@ -20,7 +21,8 @@ import {
   SheetTitle,
   SheetFooter,
 } from "@/components/ui/sheet"
-import { recordingsCollection } from "@/lib/recordings-collection"
+import { db } from "@/lib/db"
+import { useNetworkStatus } from "@/hooks/use-network-status"
 import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
 import { downloadAudio } from "@/lib/sync/s3-client"
 import { loadSyncConfig } from "@/lib/sync/sync-config"
@@ -109,8 +111,29 @@ function getSyncStatuses(recording: Recording, config: SyncConfig) {
   return { s3, caldav }
 }
 
-function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
-  return useQuery({
+function useAudioUrl(
+  recordingId: string,
+  s3Key: string | undefined,
+  enabled: boolean,
+) {
+  // Try local blob from audioQueue first
+  const [localUrl, setLocalUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    let revoked = false
+    db.audioQueue.get(recordingId).then((item) => {
+      if (item && !revoked) {
+        setLocalUrl(URL.createObjectURL(item.blob))
+      }
+    })
+    return () => {
+      revoked = true
+      if (localUrl) URL.revokeObjectURL(localUrl)
+    }
+  }, [recordingId, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fall back to S3 if no local blob
+  const s3Query = useQuery({
     queryKey: ["audio", s3Key],
     queryFn: async () => {
       const config = loadSyncConfig()
@@ -118,9 +141,14 @@ function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
       const blob = await downloadAudio(config, s3Key!)
       return URL.createObjectURL(blob)
     },
-    enabled: enabled && !!s3Key,
+    enabled: enabled && !!s3Key && !localUrl,
     staleTime: Infinity,
   })
+
+  return {
+    data: localUrl ?? s3Query.data,
+    isLoading: !localUrl && s3Query.isLoading && !!s3Key,
+  }
 }
 
 function SyncIcon({
@@ -165,8 +193,10 @@ export function RecordingCard({
   syncInProgress: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const online = useNetworkStatus()
   const isDesktop = useIsDesktop()
   const { data: audioUrl, isLoading: audioLoading } = useAudioUrl(
+    recording.id,
     recording.s3Key,
     open,
   )
@@ -179,34 +209,29 @@ export function RecordingCard({
         (recording.result.length > 60 ? "..." : "")
       : recording.status === "error"
         ? "Error"
-        : "Processing...")
+        : "Recording")
 
   const handleDelete = () => {
     deleteRecordingRemote(loadSyncConfig(), recording).catch(() => {})
-    recordingsCollection.delete(recording.id)
+    db.recordings.delete(recording.id)
+    db.audioQueue.delete(recording.id)
   }
 
-  if (recording.status === "processing") {
-    return (
-      <Card>
-        <CardContent className="space-y-2">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-3 w-1/2" />
-        </CardContent>
-      </Card>
-    )
-  }
+  const isProcessing = recording.status === "processing"
 
   return (
     <>
       <Card
         className="cursor-pointer"
-        onClick={() => recording.result && setOpen(true)}
+        onClick={() => setOpen(true)}
       >
         <CardContent>
           <div className="flex w-full items-start justify-between text-left">
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-2">
+                {isProcessing && (
+                  <CloudUploadIcon className="size-4 shrink-0 text-muted-foreground" />
+                )}
                 {recording.status === "error" && (
                   <AlertCircleIcon className="size-4 shrink-0 text-destructive" />
                 )}
@@ -219,6 +244,9 @@ export function RecordingCard({
                 <Badge variant="outline" className="text-[10px]">
                   {recording.outputFormat}
                 </Badge>
+                {(isProcessing && online) && (
+                  <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
+                )}
                 {syncConfig.enabled && <SyncIcon s3={s3} caldav={caldav} syncInProgress={syncInProgress} />}
               </div>
             </div>
@@ -258,9 +286,16 @@ export function RecordingCard({
             {audioUrl && (
               <audio controls src={audioUrl} className="mb-4 w-full" />
             )}
-            <pre className="font-mono text-sm break-words whitespace-pre-wrap">
-              {recording.result}
-            </pre>
+            {isProcessing ? (
+              <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+                <CloudUploadIcon className="size-4" />
+                Will be transcribed when back online
+              </div>
+            ) : (
+              <pre className="font-mono text-sm break-words whitespace-pre-wrap">
+                {recording.result}
+              </pre>
+            )}
           </div>
 
           <SheetFooter className="flex-col gap-3 border-t pt-4">

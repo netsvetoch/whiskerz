@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useLiveQuery } from "@tanstack/react-db"
-import { recordingsCollection } from "@/lib/recordings-collection"
+import { useLiveQuery } from "dexie-react-hooks"
+import { db } from "@/lib/db"
 import { loadSyncConfig, saveSyncConfig } from "@/lib/sync/sync-config"
 import { syncAll } from "@/lib/sync/sync-engine"
 import type { SyncConfig, SyncState } from "@/lib/sync/types"
-import type { Recording } from "@/types/recording"
 
 export function useSync() {
   const [config, setConfigState] = useState<SyncConfig>(loadSyncConfig)
@@ -14,14 +13,11 @@ export function useSync() {
     lastError: null,
   })
 
-  const { data } = useLiveQuery((q) =>
-    q.from({ r: recordingsCollection }),
-  )
-  const recordings = data as unknown as Recording[] | undefined
+  const recordings = useLiveQuery(() => db.recordings.toArray()) ?? []
 
-  const recordingsRef = useRef<Recording[]>([])
+  const recordingsRef = useRef(recordings)
   useEffect(() => {
-    recordingsRef.current = recordings ?? []
+    recordingsRef.current = recordings
   }, [recordings])
 
   const setConfig = useCallback((newConfig: SyncConfig) => {
