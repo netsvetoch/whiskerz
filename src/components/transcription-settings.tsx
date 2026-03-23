@@ -15,10 +15,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Button } from "@/components/ui/button"
 import { ChevronDownIcon, InfoIcon } from "lucide-react"
 import { useState } from "react"
@@ -44,14 +44,21 @@ type TranscriptionSettingsProps = {
 
 function HintTooltip({ text }: { text: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<InfoIcon className="size-3.5 text-muted-foreground" />}
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button type="button" className="inline-flex touch-manipulation">
+            <InfoIcon className="size-3.5 text-muted-foreground" />
+          </button>
+        }
       />
-      <TooltipContent side="top" className="max-w-64">
+      <PopoverContent
+        side="top"
+        className="w-auto max-w-80 px-3 py-1.5 text-xs"
+      >
         <p>{text}</p>
-      </TooltipContent>
-    </Tooltip>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -70,7 +77,7 @@ export function TranscriptionSettings({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Label htmlFor="encode-dl">Encode with FFmpeg</Label>
-            <HintTooltip text="Pre-process audio through FFmpeg before sending to Whisper" />
+            <HintTooltip text="Re-encodes audio through FFmpeg before sending to Whisper. Enable if the file format is not supported directly or you get decoding errors." />
           </div>
           <Switch
             id="encode-dl"
@@ -170,7 +177,7 @@ export function TranscriptionSettings({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="vad">VAD Filter</Label>
-              <HintTooltip text="Filter out parts of the audio without speech using voice activity detection" />
+              <HintTooltip text="Voice Activity Detection — skips silence and background noise, sending only speech segments for recognition. Speeds up processing of long recordings with pauses." />
             </div>
             <Switch
               id="vad"
@@ -182,7 +189,7 @@ export function TranscriptionSettings({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="word-ts">Word Timestamps</Label>
-              <HintTooltip text="Enable word-level timestamps in the output" />
+              <HintTooltip text="Adds a timestamp to each word, not just per segment. Useful for precise subtitles and searching for specific words in a recording." />
             </div>
             <Switch
               id="word-ts"
@@ -194,7 +201,7 @@ export function TranscriptionSettings({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="encode">Encode with FFmpeg</Label>
-              <HintTooltip text="Pre-process audio through FFmpeg before sending to Whisper" />
+              <HintTooltip text="Re-encodes audio through FFmpeg before sending to Whisper. Enable if the file format is not supported directly or you get decoding errors." />
             </div>
             <Switch
               id="encode"
