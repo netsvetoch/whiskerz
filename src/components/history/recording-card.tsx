@@ -104,13 +104,12 @@ export function RecordingCard({ recording }: { recording: Recording }) {
 
   return (
     <>
-      <Card>
+      <Card
+        className="cursor-pointer"
+        onClick={() => recording.result && setOpen(true)}
+      >
         <CardContent>
-          <button
-            type="button"
-            className="flex w-full items-start justify-between text-left"
-            onClick={() => recording.result && setOpen(true)}
-          >
+          <div className="flex w-full items-start justify-between text-left">
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-2">
                 {recording.status === "error" && (
@@ -127,7 +126,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
                 </Badge>
               </div>
             </div>
-          </button>
+          </div>
 
           {recording.status === "error" && recording.errorMessage && (
             <p className="mt-2 text-xs text-destructive">
