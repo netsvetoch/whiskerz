@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { LoaderCircleIcon, SquareIcon, XIcon } from "lucide-react"
+import { SquareIcon, XIcon } from "lucide-react"
 import { asrAsrPostMutation } from "@/shared/api/autogen/@tanstack/react-query.gen"
 import { useSettings } from "@/hooks/use-settings"
 import { recordingsCollection } from "@/lib/recordings-collection"
@@ -24,13 +24,14 @@ type RecordingOverlayProps = {
 
 export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
   const [settings] = useSettings()
-  const [phase, setPhase] = useState<"recording" | "processing">("recording")
   const [elapsedMs, setElapsedMs] = useState(0)
   const waveformRef = useRef<RecordingWaveformHandle>(null)
   const startTimeRef = useRef(Date.now())
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const durationRef = useRef(0)
   const cancelledRef = useRef(false)
+
+  const recordingIdRef = useRef("")
 
   const asrMutation = useMutation({
     ...asrAsrPostMutation(),
@@ -40,18 +41,12 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
           ? String((err as { detail?: unknown }).detail)
           : "Transcription failed"
 
-      recordingsCollection.insert({
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-        durationMs: durationRef.current,
-        status: "error",
-        errorMessage: msg,
-        settings,
-        outputFormat: settings.output,
+      recordingsCollection.update(recordingIdRef.current, (draft) => {
+        draft.status = "error"
+        draft.errorMessage = msg
       })
 
       toast.error("Transcription failed", { description: msg })
-      onClose()
     },
     onSuccess: (data) => {
       const resultText =
@@ -60,19 +55,13 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
         .slice(0, 60)
         .trim()
 
-      recordingsCollection.insert({
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-        durationMs: durationRef.current,
-        status: "done",
-        settings,
-        result: resultText,
-        outputFormat: settings.output,
-        title: title || undefined,
+      recordingsCollection.update(recordingIdRef.current, (draft) => {
+        draft.status = "done"
+        draft.result = resultText
+        draft.title = title || undefined
       })
 
       toast.success("Transcription complete")
-      onClose()
     },
   })
 
@@ -91,7 +80,19 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
       return
     }
 
-    setPhase("processing")
+    const id = crypto.randomUUID()
+    recordingIdRef.current = id
+
+    recordingsCollection.insert({
+      id,
+      createdAt: new Date().toISOString(),
+      durationMs: durationRef.current,
+      status: "processing",
+      settings,
+      outputFormat: settings.output,
+    })
+
+    onClose()
 
     const ext = blob.type.includes("mp4") ? "mp4" : "webm"
     const file = new File([blob], `recording.${ext}`, { type: blob.type })
@@ -129,51 +130,44 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
 
   return (
     <div className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      {phase === "recording" ? (
-        <div className="flex flex-col items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span className="size-3 animate-pulse rounded-full bg-red-500" />
-            <span className="text-sm font-medium">Recording...</span>
-          </div>
-
-          <div className="w-full px-4">
-            <RecordingWaveform
-              ref={waveformRef}
-              onRecordEnd={handleRecordEnd}
-              onError={handleError}
-              onStart={handleRecordStart}
-            />
-          </div>
-
-          <span className="font-mono text-4xl font-light tabular-nums">
-            {formatTime(elapsedMs)}
-          </span>
-
-          <div className="flex items-center gap-6">
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-12 rounded-full"
-              onClick={handleCancel}
-            >
-              <XIcon className="size-5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="destructive"
-              className="size-16 rounded-full"
-              onClick={handleStop}
-            >
-              <SquareIcon className="size-6" />
-            </Button>
-          </div>
+      <div className="flex flex-col items-center gap-6">
+        <div className="flex items-center gap-2">
+          <span className="size-3 animate-pulse rounded-full bg-red-500" />
+          <span className="text-sm font-medium">Recording...</span>
         </div>
-      ) : (
-        <div className="flex flex-col items-center gap-4">
-          <LoaderCircleIcon className="size-8 animate-spin text-primary" />
-          <span className="text-sm font-medium">Processing...</span>
+
+        <div className="w-full px-4">
+          <RecordingWaveform
+            ref={waveformRef}
+            onRecordEnd={handleRecordEnd}
+            onError={handleError}
+            onStart={handleRecordStart}
+          />
         </div>
-      )}
+
+        <span className="font-mono text-4xl font-light tabular-nums">
+          {formatTime(elapsedMs)}
+        </span>
+
+        <div className="flex items-center gap-6">
+          <Button
+            size="icon"
+            variant="outline"
+            className="size-12 rounded-full"
+            onClick={handleCancel}
+          >
+            <XIcon className="size-5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="destructive"
+            className="size-16 rounded-full"
+            onClick={handleStop}
+          >
+            <SquareIcon className="size-6" />
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

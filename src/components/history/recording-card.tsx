@@ -5,11 +5,11 @@ import {
   DownloadIcon,
   Trash2Icon,
   AlertCircleIcon,
-  LoaderCircleIcon,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Sheet,
   SheetContent,
@@ -91,10 +91,21 @@ export function RecordingCard({ recording }: { recording: Recording }) {
     recordingsCollection.delete(recording.id)
   }
 
+  if (recording.status === "processing") {
+    return (
+      <Card>
+        <CardContent className="space-y-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <>
       <Card>
-        <CardContent className="p-4">
+        <CardContent>
           <button
             type="button"
             className="flex w-full items-start justify-between text-left"
@@ -104,9 +115,6 @@ export function RecordingCard({ recording }: { recording: Recording }) {
               <div className="flex items-center gap-2">
                 {recording.status === "error" && (
                   <AlertCircleIcon className="size-4 shrink-0 text-destructive" />
-                )}
-                {recording.status === "processing" && (
-                  <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />
                 )}
                 <span className="truncate text-sm font-medium">{title}</span>
               </div>
