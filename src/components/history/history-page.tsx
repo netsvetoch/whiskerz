@@ -1,4 +1,5 @@
 import { useLiveQuery } from "@tanstack/react-db"
+import { AnimatePresence, motion } from "motion/react"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import { RecordingCard } from "@/components/history/recording-card"
 import type { Recording } from "@/types/recording"
@@ -30,9 +31,19 @@ export function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
-      {sorted.map((recording) => (
-        <RecordingCard key={recording.id} recording={recording} />
-      ))}
+      <AnimatePresence initial={false}>
+        {sorted.map((recording) => (
+          <motion.div
+            key={recording.id}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            <RecordingCard recording={recording} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   )
 }
