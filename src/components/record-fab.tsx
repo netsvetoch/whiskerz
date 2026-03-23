@@ -1,21 +1,24 @@
 import { useState } from "react"
 import { MicIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { RecordingOverlay } from "@/components/recording-overlay"
 
 export function RecordFab() {
-  const [showOverlay, setShowOverlay] = useState(false)
+  const [open, setOpen] = useState(false)
 
   return (
     <>
-      {showOverlay && (
-        <RecordingOverlay onClose={() => setShowOverlay(false)} />
-      )}
-      {!showOverlay && (
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" showCloseButton={false}>
+          <RecordingOverlay onClose={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      {!open && (
         <Button
           size="icon"
           className="fixed right-4 bottom-20 z-40 size-14 rounded-full shadow-lg"
-          onClick={() => setShowOverlay(true)}
+          onClick={() => setOpen(true)}
         >
           <MicIcon className="size-6" />
         </Button>

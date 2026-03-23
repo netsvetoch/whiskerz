@@ -128,54 +128,52 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
   }
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-end backdrop-blur-sm">
-      <div className="w-full rounded-t-2xl border-t bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        {phase === "recording" ? (
-          <div className="flex flex-col items-center gap-6">
-            <div className="flex items-center gap-2">
-              <span className="size-3 animate-pulse rounded-full bg-red-500" />
-              <span className="text-sm font-medium">Recording...</span>
-            </div>
-
-            <div className="w-full px-4">
-              <RecordingWaveform
-                ref={waveformRef}
-                onRecordEnd={handleRecordEnd}
-                onError={handleError}
-                onStart={handleRecordStart}
-              />
-            </div>
-
-            <span className="font-mono text-4xl font-light tabular-nums">
-              {formatTime(elapsedMs)}
-            </span>
-
-            <div className="flex items-center gap-6">
-              <Button
-                size="icon"
-                variant="outline"
-                className="size-12 rounded-full"
-                onClick={handleCancel}
-              >
-                <XIcon className="size-5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="destructive"
-                className="size-16 rounded-full"
-                onClick={handleStop}
-              >
-                <SquareIcon className="size-6" />
-              </Button>
-            </div>
+    <div className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {phase === "recording" ? (
+        <div className="flex flex-col items-center gap-6">
+          <div className="flex items-center gap-2">
+            <span className="size-3 animate-pulse rounded-full bg-red-500" />
+            <span className="text-sm font-medium">Recording...</span>
           </div>
-        ) : (
-          <div className="flex flex-col items-center gap-4">
-            <LoaderCircleIcon className="size-8 animate-spin text-primary" />
-            <span className="text-sm font-medium">Processing...</span>
+
+          <div className="w-full px-4">
+            <RecordingWaveform
+              ref={waveformRef}
+              onRecordEnd={handleRecordEnd}
+              onError={handleError}
+              onStart={handleRecordStart}
+            />
           </div>
-        )}
-      </div>
+
+          <span className="font-mono text-4xl font-light tabular-nums">
+            {formatTime(elapsedMs)}
+          </span>
+
+          <div className="flex items-center gap-6">
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-12 rounded-full"
+              onClick={handleCancel}
+            >
+              <XIcon className="size-5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="destructive"
+              className="size-16 rounded-full"
+              onClick={handleStop}
+            >
+              <SquareIcon className="size-6" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-4">
+          <LoaderCircleIcon className="size-8 animate-spin text-primary" />
+          <span className="text-sm font-medium">Processing...</span>
+        </div>
+      )}
     </div>
   )
 }
