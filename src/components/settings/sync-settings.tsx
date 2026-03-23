@@ -1,12 +1,18 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import {
+  ChevronDownIcon,
   CloudIcon,
   CloudOffIcon,
   Loader2Icon,
   RefreshCwIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -15,7 +21,6 @@ import {
   SelectTrigger,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Separator } from "@/components/ui/separator"
 import {
   fetchCalendars,
   testConnection as testCaldavConnection,
@@ -23,6 +28,7 @@ import {
 } from "@/lib/sync/caldav-client"
 import { headAudio } from "@/lib/sync/s3-client"
 import type { SyncConfig, SyncState } from "@/lib/sync/types"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 const inputClass =
@@ -45,6 +51,8 @@ export function SyncSettings({
   const [testingCaldav, setTestingCaldav] = useState(false)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
   const [loadingCalendars, setLoadingCalendars] = useState(false)
+  const [s3Open, setS3Open] = useState(false)
+  const [caldavOpen, setCaldavOpen] = useState(false)
 
   const update = (patch: Partial<SyncConfig>) => {
     onConfigChange({ ...config, ...patch })
@@ -121,62 +129,89 @@ export function SyncSettings({
 
       {config.enabled && (
         <>
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs font-medium text-muted-foreground">
-              S3 Storage
-            </p>
-            <Field
-              label="Endpoint"
-              value={config.s3Endpoint}
-              placeholder="http://localhost:9000"
-              onChange={(v) => update({ s3Endpoint: v })}
-            />
-            <Field
-              label="Bucket"
-              value={config.s3Bucket}
-              placeholder="whisper-recordings"
-              onChange={(v) => update({ s3Bucket: v })}
-            />
-            <Field
-              label="Region"
-              value={config.s3Region}
-              placeholder="us-east-1"
-              onChange={(v) => update({ s3Region: v })}
-            />
-            <Field
-              label="Access Key"
-              value={config.s3AccessKey}
-              onChange={(v) => update({ s3AccessKey: v })}
-            />
-            <Field
-              label="Secret Key"
-              value={config.s3SecretKey}
-              type="password"
-              onChange={(v) => update({ s3SecretKey: v })}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={handleTestS3}
-              disabled={testingS3 || !config.s3Endpoint}
+          <Collapsible open={s3Open} onOpenChange={setS3Open}>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-between"
+                />
+              }
             >
-              {testingS3 ? (
-                <Loader2Icon className="size-4 animate-spin" />
-              ) : (
-                "Test S3"
-              )}
-            </Button>
-          </div>
+              S3 Storage
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 transition-transform",
+                  s3Open && "rotate-180",
+                )}
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 pt-3">
+              <Field
+                label="Endpoint"
+                value={config.s3Endpoint}
+                placeholder="http://localhost:9000"
+                onChange={(v) => update({ s3Endpoint: v })}
+              />
+              <Field
+                label="Bucket"
+                value={config.s3Bucket}
+                placeholder="whisper-recordings"
+                onChange={(v) => update({ s3Bucket: v })}
+              />
+              <Field
+                label="Region"
+                value={config.s3Region}
+                placeholder="us-east-1"
+                onChange={(v) => update({ s3Region: v })}
+              />
+              <Field
+                label="Access Key"
+                value={config.s3AccessKey}
+                onChange={(v) => update({ s3AccessKey: v })}
+              />
+              <Field
+                label="Secret Key"
+                value={config.s3SecretKey}
+                type="password"
+                onChange={(v) => update({ s3SecretKey: v })}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={handleTestS3}
+                disabled={testingS3 || !config.s3Endpoint}
+              >
+                {testingS3 ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  "Test S3"
+                )}
+              </Button>
+            </CollapsibleContent>
+          </Collapsible>
 
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs font-medium text-muted-foreground">
+          <Collapsible open={caldavOpen} onOpenChange={setCaldavOpen}>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-between"
+                />
+              }
+            >
               CalDAV
-            </p>
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 transition-transform",
+                  caldavOpen && "rotate-180",
+                )}
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 pt-3">
             <Field
               label="URL"
               value={config.caldavUrl}
@@ -196,43 +231,35 @@ export function SyncSettings({
             />
             <div className="flex items-center gap-3">
               <Label className="w-20 shrink-0 text-xs">Calendar</Label>
-              <div className="flex flex-1 gap-2">
-                <Select
-                  value={config.caldavCalendar}
-                  onValueChange={(v) => {
-                    if (!v) return
-                    const name =
-                      calendars.find((c) => c.url === v)?.displayName || v
-                    update({ caldavCalendar: v, caldavCalendarName: name })
-                  }}
-                >
-                  <SelectTrigger className="min-w-0 flex-1">
-                    <span className="truncate">
-                      {config.caldavCalendarName ||
-                        "Select calendar..."}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {calendars.map((cal) => (
-                      <SelectItem key={cal.url} value={cal.url}>
-                        {cal.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleFetchCalendars}
-                  disabled={loadingCalendars || !config.caldavUsername}
-                >
-                  {loadingCalendars ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : (
-                    "Fetch"
-                  )}
-                </Button>
-              </div>
+              <Select
+                value={config.caldavCalendar}
+                onOpenChange={(open) => {
+                  if (open && config.caldavUsername) handleFetchCalendars()
+                }}
+                onValueChange={(v) => {
+                  if (!v) return
+                  const name =
+                    calendars.find((c) => c.url === v)?.displayName || v
+                  update({ caldavCalendar: v, caldavCalendarName: name })
+                }}
+              >
+                <SelectTrigger className="min-w-0 flex-1">
+                  <span className="truncate">
+                    {loadingCalendars ? (
+                      <Loader2Icon className="inline size-3 animate-spin" />
+                    ) : (
+                      config.caldavCalendarName || "Select calendar..."
+                    )}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  {calendars.map((cal) => (
+                    <SelectItem key={cal.url} value={cal.url}>
+                      {cal.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <Button
               variant="outline"
@@ -247,9 +274,9 @@ export function SyncSettings({
                 "Test CalDAV"
               )}
             </Button>
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
 
-          <Separator />
 
           <div className="flex gap-2">
             <Button
@@ -269,12 +296,14 @@ export function SyncSettings({
             </Button>
           </div>
 
-          {state.lastSyncAt && (
+          {state.syncInProgress && !state.lastSyncAt ? (
+            <Skeleton className="h-4 w-40" />
+          ) : state.lastSyncAt ? (
             <p className="text-xs text-muted-foreground">
               Last synced:{" "}
               {new Date(state.lastSyncAt).toLocaleString()}
             </p>
-          )}
+          ) : null}
 
           {state.lastError && (
             <p className="text-xs text-destructive">
@@ -308,6 +337,9 @@ function Field({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
         className={inputClass}
       />
     </div>

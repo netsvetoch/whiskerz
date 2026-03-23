@@ -15,7 +15,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Trash2Icon } from "lucide-react"
@@ -65,7 +64,7 @@ export function SettingsPage() {
               }}
             >
               <SelectTrigger className="w-36">
-                <SelectValue />
+                {{ light: "Light", dark: "Dark", system: "System" }[theme]}
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="light">Light</SelectItem>

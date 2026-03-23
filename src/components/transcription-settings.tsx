@@ -4,7 +4,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
@@ -59,11 +58,29 @@ function HintTooltip({ text }: { text: string }) {
   )
 }
 
+const TASK_LABELS: Record<string, string> = {
+  transcribe: "Transcribe",
+  translate: "Translate",
+}
+
+const OUTPUT_LABELS: Record<string, string> = {
+  txt: "Text (.txt)",
+  srt: "SubRip (.srt)",
+  vtt: "WebVTT (.vtt)",
+  tsv: "TSV (.tsv)",
+  json: "JSON (.json)",
+}
+
 export function TranscriptionSettings({
   settings,
   onChange,
 }: TranscriptionSettingsProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const languageLabel =
+    settings.language === ""
+      ? "Auto-detect"
+      : LANGUAGE_ENTRIES.find(([code]) => code === settings.language)?.[1] ??
+        settings.language
 
   const update = (patch: Partial<AsrSettings>) =>
     onChange({ ...settings, ...patch })
@@ -80,7 +97,7 @@ export function TranscriptionSettings({
             }
           >
             <SelectTrigger className="w-full">
-              <SelectValue />
+              {TASK_LABELS[settings.task]}
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="transcribe">Transcribe</SelectItem>
@@ -98,7 +115,7 @@ export function TranscriptionSettings({
             }
           >
             <SelectTrigger className="w-full">
-              <SelectValue />
+              {OUTPUT_LABELS[settings.output]}
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="txt">Text (.txt)</SelectItem>
@@ -118,7 +135,7 @@ export function TranscriptionSettings({
           onValueChange={(v) => update({ language: v ?? "" })}
         >
           <SelectTrigger className="w-full">
-            <SelectValue placeholder="Auto-detect" />
+            {languageLabel}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="">Auto-detect</SelectItem>
