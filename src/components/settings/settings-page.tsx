@@ -8,8 +8,15 @@ import { useSync } from "@/hooks/use-sync"
 import { db } from "@/lib/db"
 import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
 import { useLiveQuery } from "dexie-react-hooks"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -18,7 +25,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Trash2Icon } from "lucide-react"
+import { ClipboardCopyIcon, ClipboardPasteIcon, EllipsisVerticalIcon, Trash2Icon } from "lucide-react"
 
 export function SettingsPage() {
   const [settings, setSettings] = useSettings()
@@ -27,6 +34,35 @@ export function SettingsPage() {
   const { config: syncConfig, setConfig: setSyncConfig, state: syncState, syncNow } = useSync()
 
   const recordings = useLiveQuery(() => db.recordings.toArray()) ?? []
+
+  const handleCopyConfig = async () => {
+    const config = {
+      asrServer: asrServer,
+      transcription: settings,
+      sync: syncConfig,
+      theme,
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(config, null, 2))
+      toast.success("Configuration copied to clipboard")
+    } catch {
+      toast.error("Failed to copy configuration")
+    }
+  }
+
+  const handleImportConfig = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      const config = JSON.parse(text)
+      if (config.asrServer) setAsrServer(config.asrServer)
+      if (config.transcription) setSettings(config.transcription)
+      if (config.sync) setSyncConfig({ ...syncConfig, ...config.sync })
+      if (config.theme) setTheme(config.theme)
+      toast.success("Configuration imported")
+    } catch {
+      toast.error("Failed to import — check clipboard contents")
+    }
+  }
 
   const handleClearAll = async () => {
     // Queue pending remote deletes for recordings that need cleanup
@@ -66,6 +102,29 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-semibold">Settings</h1>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="ghost" size="icon" className="size-8" />
+            }
+          >
+            <EllipsisVerticalIcon className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={handleCopyConfig}>
+              <ClipboardCopyIcon className="size-4" />
+              Copy configuration
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleImportConfig}>
+              <ClipboardPasteIcon className="size-4" />
+              Import from clipboard
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">ASR Server</CardTitle>
