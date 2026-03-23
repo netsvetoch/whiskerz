@@ -37,9 +37,6 @@ type AsrSettings = {
 type TranscriptionSettingsProps = {
   settings: AsrSettings
   onChange: (settings: AsrSettings) => void
-  mode: "asr" | "detect-language"
-  encode: boolean
-  onEncodeChange: (v: boolean) => void
 }
 
 function HintTooltip({ text }: { text: string }) {
@@ -65,29 +62,8 @@ function HintTooltip({ text }: { text: string }) {
 export function TranscriptionSettings({
   settings,
   onChange,
-  mode,
-  encode,
-  onEncodeChange,
 }: TranscriptionSettingsProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
-
-  if (mode === "detect-language") {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="encode-dl">Encode with FFmpeg</Label>
-            <HintTooltip text="Re-encodes audio through FFmpeg before sending to Whisper. Enable if the file format is not supported directly or you get decoding errors." />
-          </div>
-          <Switch
-            id="encode-dl"
-            checked={encode}
-            onCheckedChange={onEncodeChange}
-          />
-        </div>
-      </div>
-    )
-  }
 
   const update = (patch: Partial<AsrSettings>) =>
     onChange({ ...settings, ...patch })
