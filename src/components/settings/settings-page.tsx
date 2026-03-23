@@ -4,7 +4,9 @@ import { SyncSettings } from "@/components/settings/sync-settings"
 import { useSettings } from "@/hooks/use-settings"
 import { useSync } from "@/hooks/use-sync"
 import { recordingsCollection } from "@/lib/recordings-collection"
+import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
 import { useLiveQuery } from "@tanstack/react-db"
+import type { Recording } from "@/types/recording"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -26,10 +28,11 @@ export function SettingsPage() {
   const { data } = useLiveQuery((q) =>
     q.from({ r: recordingsCollection })
   )
-  const recordings = data as unknown as Array<{ id: string }> | undefined
+  const recordings = data as unknown as Recording[] | undefined
 
   const handleClearAll = () => {
     for (const r of recordings ?? []) {
+      deleteRecordingRemote(syncConfig, r).catch(() => {})
       recordingsCollection.delete(r.id)
     }
   }

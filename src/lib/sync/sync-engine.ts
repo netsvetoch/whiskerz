@@ -1,8 +1,40 @@
 import { recordingsCollection } from "@/lib/recordings-collection"
 import type { Recording } from "@/types/recording"
 import type { SyncConfig, SyncState } from "./types"
-import { listJournals, putJournal } from "./caldav-client"
+import { listJournals, putJournal, deleteJournalByUid } from "./caldav-client"
+import { deleteAudio } from "./s3-client"
 import { buildVJournal, parseVJournal } from "./ical"
+
+export async function deleteRecordingRemote(
+  config: SyncConfig,
+  recording: Recording,
+): Promise<void> {
+  if (!config.enabled) return
+
+  const errors: string[] = []
+
+  if (recording.s3Key) {
+    try {
+      await deleteAudio(config, recording.s3Key)
+    } catch (err) {
+      errors.push(`S3: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  if (recording.syncedAt) {
+    try {
+      await deleteJournalByUid(config, recording.id)
+    } catch (err) {
+      errors.push(
+        `CalDAV: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    }
+  }
+
+  if (errors.length) {
+    console.warn("Remote deletion errors:", errors.join("; "))
+  }
+}
 
 export async function syncAll(
   config: SyncConfig,

@@ -120,6 +120,26 @@ export async function deleteJournal(
   })
 }
 
+export async function deleteJournalByUid(
+  config: SyncConfig,
+  uid: string,
+): Promise<void> {
+  const client = createCaldavClient(config)
+  await client.login()
+  const calendar = await findCalendar(client, config.caldavCalendar)
+
+  const calUrl = calendar.url.endsWith("/")
+    ? calendar.url
+    : calendar.url + "/"
+
+  await client.deleteCalendarObject({
+    calendarObject: {
+      url: `${calUrl}${uid}.ics`,
+      etag: "",
+    },
+  })
+}
+
 export type CalendarInfo = {
   url: string
   displayName: string

@@ -18,6 +18,8 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet"
 import { recordingsCollection } from "@/lib/recordings-collection"
+import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
+import { loadSyncConfig } from "@/lib/sync/sync-config"
 import type { Recording } from "@/types/recording"
 
 function formatDuration(ms: number): string {
@@ -88,6 +90,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
         : "Processing...")
 
   const handleDelete = () => {
+    deleteRecordingRemote(loadSyncConfig(), recording).catch(() => {})
     recordingsCollection.delete(recording.id)
   }
 
