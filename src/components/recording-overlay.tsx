@@ -5,6 +5,8 @@ import { SquareIcon, XIcon } from "lucide-react"
 import { asrAsrPostMutation } from "@/shared/api/autogen/@tanstack/react-query.gen"
 import { useSettings } from "@/hooks/use-settings"
 import { recordingsCollection } from "@/lib/recordings-collection"
+import { loadSyncConfig } from "@/lib/sync/sync-config"
+import { uploadAudio } from "@/lib/sync/s3-client"
 import { Button } from "@/components/ui/button"
 import {
   RecordingWaveform,
@@ -44,6 +46,7 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
       recordingsCollection.update(recordingIdRef.current, (draft) => {
         draft.status = "error"
         draft.errorMessage = msg
+        draft.updatedAt = new Date().toISOString()
       })
 
       toast.error("Transcription failed", { description: msg })
@@ -59,6 +62,7 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
         draft.status = "done"
         draft.result = resultText
         draft.title = title || undefined
+        draft.updatedAt = new Date().toISOString()
       })
 
       toast.success("Transcription complete")
@@ -93,6 +97,20 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     })
 
     onClose()
+
+    // Upload to S3 if sync is enabled
+    const syncConfig = loadSyncConfig()
+    if (syncConfig.enabled && syncConfig.s3Endpoint) {
+      uploadAudio(syncConfig, id, blob)
+        .then((key) => {
+          recordingsCollection.update(id, (draft) => {
+            draft.s3Key = key
+          })
+        })
+        .catch(() => {
+          // S3 upload failure is non-fatal
+        })
+    }
 
     const ext = blob.type.includes("mp4") ? "mp4" : "webm"
     const file = new File([blob], `recording.${ext}`, { type: blob.type })

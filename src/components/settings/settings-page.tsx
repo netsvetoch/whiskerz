@@ -1,6 +1,8 @@
 import { useTheme } from "@/components/theme-provider"
 import { TranscriptionSettings } from "@/components/transcription-settings"
+import { SyncSettings } from "@/components/settings/sync-settings"
 import { useSettings } from "@/hooks/use-settings"
+import { useSync } from "@/hooks/use-sync"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import { useLiveQuery } from "@tanstack/react-db"
 import { Button } from "@/components/ui/button"
@@ -19,6 +21,7 @@ import { Trash2Icon } from "lucide-react"
 export function SettingsPage() {
   const [settings, setSettings] = useSettings()
   const { theme, setTheme } = useTheme()
+  const { config: syncConfig, setConfig: setSyncConfig, state: syncState, syncNow } = useSync()
 
   const { data } = useLiveQuery((q) =>
     q.from({ r: recordingsCollection })
@@ -68,6 +71,20 @@ export function SettingsPage() {
               </SelectContent>
             </Select>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sync</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SyncSettings
+            config={syncConfig}
+            state={syncState}
+            onConfigChange={setSyncConfig}
+            onSyncNow={syncNow}
+          />
         </CardContent>
       </Card>
 
