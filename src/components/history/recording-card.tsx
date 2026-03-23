@@ -1,7 +1,6 @@
 import { useState } from "react"
 import {
   CheckIcon,
-  ChevronDownIcon,
   ClipboardIcon,
   DownloadIcon,
   Trash2Icon,
@@ -11,7 +10,13 @@ import {
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+} from "@/components/ui/sheet"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import type { Recording } from "@/types/recording"
 
@@ -71,12 +76,13 @@ function DownloadButton({ text, format }: { text: string; format: string }) {
 }
 
 export function RecordingCard({ recording }: { recording: Recording }) {
-  const [expanded, setExpanded] = useState(false)
+  const [open, setOpen] = useState(false)
 
   const title =
     recording.title ||
     (recording.result
-      ? recording.result.slice(0, 60).trim() + (recording.result.length > 60 ? "..." : "")
+      ? recording.result.slice(0, 60).trim() +
+        (recording.result.length > 60 ? "..." : "")
       : recording.status === "error"
         ? "Error"
         : "Processing...")
@@ -86,23 +92,50 @@ export function RecordingCard({ recording }: { recording: Recording }) {
   }
 
   return (
-    <Card>
-      <CardContent className="p-4">
-        <button
-          type="button"
-          className="flex w-full items-start justify-between text-left"
-          onClick={() => recording.result && setExpanded(!expanded)}
-        >
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center gap-2">
-              {recording.status === "error" && (
-                <AlertCircleIcon className="size-4 shrink-0 text-destructive" />
-              )}
-              {recording.status === "processing" && (
-                <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />
-              )}
-              <span className="truncate text-sm font-medium">{title}</span>
+    <>
+      <Card>
+        <CardContent className="p-4">
+          <button
+            type="button"
+            className="flex w-full items-start justify-between text-left"
+            onClick={() => recording.result && setOpen(true)}
+          >
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                {recording.status === "error" && (
+                  <AlertCircleIcon className="size-4 shrink-0 text-destructive" />
+                )}
+                {recording.status === "processing" && (
+                  <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                )}
+                <span className="truncate text-sm font-medium">{title}</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{formatRelativeTime(recording.createdAt)}</span>
+                <span>&middot;</span>
+                <span>{formatDuration(recording.durationMs)}</span>
+                <Badge variant="outline" className="text-[10px]">
+                  {recording.outputFormat}
+                </Badge>
+              </div>
             </div>
+          </button>
+
+          {recording.status === "error" && recording.errorMessage && (
+            <p className="mt-2 text-xs text-destructive">
+              {recording.errorMessage}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="bottom"
+          className="h-[100dvh] overflow-hidden sm:max-w-none"
+        >
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>{formatRelativeTime(recording.createdAt)}</span>
               <span>&middot;</span>
@@ -111,50 +144,40 @@ export function RecordingCard({ recording }: { recording: Recording }) {
                 {recording.outputFormat}
               </Badge>
             </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {recording.result && (
-              <ChevronDownIcon
-                className={cn(
-                  "size-4 text-muted-foreground transition-transform",
-                  expanded && "rotate-180"
-                )}
-              />
-            )}
-          </div>
-        </button>
+          </SheetHeader>
 
-        {expanded && recording.result && (
-          <div className="mt-3 space-y-2">
-            <pre className="max-h-60 overflow-auto rounded-md bg-muted p-3 font-mono text-xs break-words whitespace-pre-wrap">
+          <div className="flex-1 overflow-auto px-4">
+            <pre className="font-mono text-sm break-words whitespace-pre-wrap">
               {recording.result}
             </pre>
-            <div className="flex items-center justify-between">
-              <div className="flex gap-1">
-                <CopyButton text={recording.result} />
-                <DownloadButton
-                  text={recording.result}
-                  format={recording.outputFormat}
-                />
-              </div>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-destructive hover:text-destructive"
-                onClick={handleDelete}
-              >
-                <Trash2Icon className="size-3.5" />
-              </Button>
-            </div>
           </div>
-        )}
 
-        {recording.status === "error" && recording.errorMessage && (
-          <p className="mt-2 text-xs text-destructive">
-            {recording.errorMessage}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+          <SheetFooter className="flex-row items-center justify-between border-t pt-4">
+            <div className="flex gap-1">
+              {recording.result && (
+                <>
+                  <CopyButton text={recording.result} />
+                  <DownloadButton
+                    text={recording.result}
+                    format={recording.outputFormat}
+                  />
+                </>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                handleDelete()
+                setOpen(false)
+              }}
+            >
+              <Trash2Icon className="size-3.5" />
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+    </>
   )
 }
