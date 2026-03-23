@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { LoaderCircleIcon, SquareIcon } from "lucide-react"
+import { LoaderCircleIcon, SquareIcon, XIcon } from "lucide-react"
 import { asrAsrPostMutation } from "@/shared/api/autogen/@tanstack/react-query.gen"
 import { useSettings } from "@/hooks/use-settings"
 import { recordingsCollection } from "@/lib/recordings-collection"
@@ -30,6 +30,7 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
   const startTimeRef = useRef(Date.now())
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const durationRef = useRef(0)
+  const cancelledRef = useRef(false)
 
   const asrMutation = useMutation({
     ...asrAsrPostMutation(),
@@ -85,7 +86,7 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
   const handleRecordEnd = (blob: Blob) => {
     if (timerRef.current) clearInterval(timerRef.current)
 
-    if (blob.size === 0) {
+    if (cancelledRef.current || blob.size === 0) {
       onClose()
       return
     }
@@ -113,6 +114,11 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
 
   const handleStop = () => {
     durationRef.current = Date.now() - startTimeRef.current
+    waveformRef.current?.stop()
+  }
+
+  const handleCancel = () => {
+    cancelledRef.current = true
     waveformRef.current?.stop()
   }
 
@@ -144,14 +150,24 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
               {formatTime(elapsedMs)}
             </span>
 
-            <Button
-              size="icon"
-              variant="destructive"
-              className="size-16 rounded-full"
-              onClick={handleStop}
-            >
-              <SquareIcon className="size-6" />
-            </Button>
+            <div className="flex items-center gap-6">
+              <Button
+                size="icon"
+                variant="outline"
+                className="size-12 rounded-full"
+                onClick={handleCancel}
+              >
+                <XIcon className="size-5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="destructive"
+                className="size-16 rounded-full"
+                onClick={handleStop}
+              >
+                <SquareIcon className="size-6" />
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
