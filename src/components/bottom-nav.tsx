@@ -9,7 +9,7 @@ const navItems = [
 
 export function BottomNav() {
   return (
-    <nav className="border-t bg-background pb-[env(safe-area-inset-bottom)]">
+    <nav className="sticky bottom-0 border-t bg-background pb-[env(safe-area-inset-bottom)]">
       <div className="flex">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink

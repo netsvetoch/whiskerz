@@ -30,6 +30,7 @@ export const RecordingWaveform = forwardRef<
 
   useEffect(() => {
     if (!containerRef.current) return
+    let cancelled = false
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
@@ -52,12 +53,18 @@ export const RecordingWaveform = forwardRef<
     recordRef.current = record
 
     record.on("record-end", (blob: Blob) => {
-      onRecordEnd(blob)
+      if (!cancelled) onRecordEnd(blob)
     })
 
     record.startRecording().then(() => {
-      onStart?.()
+      if (cancelled) {
+        record.stopRecording()
+        record.stopMic()
+      } else {
+        onStart?.()
+      }
     }).catch((err) => {
+      if (cancelled) return
       const msg =
         err instanceof DOMException && err.name === "NotAllowedError"
           ? "Microphone access denied. Please allow microphone access in your browser settings."
@@ -66,9 +73,11 @@ export const RecordingWaveform = forwardRef<
     })
 
     return () => {
+      cancelled = true
       if (record.isRecording()) {
         record.stopRecording()
       }
+      record.stopMic()
       ws.destroy()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

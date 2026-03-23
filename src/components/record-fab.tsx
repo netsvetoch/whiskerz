@@ -11,7 +11,7 @@ export function RecordFab() {
     <>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" showCloseButton={false}>
-          <RecordingOverlay onClose={() => setOpen(false)} />
+          {open && <RecordingOverlay onClose={() => setOpen(false)} />}
         </SheetContent>
       </Sheet>
       {!open && (
