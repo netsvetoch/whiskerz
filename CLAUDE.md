@@ -27,4 +27,4 @@ Frontend UI for [Whisper ASR Webservice](https://github.com/ahmetoner/whisper-as
 
 - Prettier: no semicolons, double quotes, 2-space indent, trailing commas (es5)
 - Tailwind class sorting via `prettier-plugin-tailwindcss` (recognizes `cn` and `cva` helpers)
-- Add shadcn components with: `npx shadcn@latest add <component>`
+- Add shadcn components via the **shadcn MCP server** (configured in `.mcp.json`) — prefer using MCP tools over `npx shadcn@latest add`
