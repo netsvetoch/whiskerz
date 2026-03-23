@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   CheckIcon,
@@ -23,6 +23,17 @@ import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
 import { downloadAudio } from "@/lib/sync/s3-client"
 import { loadSyncConfig } from "@/lib/sync/sync-config"
 import type { Recording } from "@/types/recording"
+
+const smQuery =
+  typeof window !== "undefined" ? window.matchMedia("(min-width: 640px)") : null
+const subscribe = (cb: () => void) => {
+  smQuery?.addEventListener("change", cb)
+  return () => smQuery?.removeEventListener("change", cb)
+}
+const getSnapshot = () => smQuery?.matches ?? false
+function useIsDesktop() {
+  return useSyncExternalStore(subscribe, getSnapshot)
+}
 
 function formatDuration(ms: number): string {
   const totalSec = Math.floor(ms / 1000)
@@ -95,6 +106,7 @@ function useAudioUrl(s3Key: string | undefined, enabled: boolean) {
 
 export function RecordingCard({ recording }: { recording: Recording }) {
   const [open, setOpen] = useState(false)
+  const isDesktop = useIsDesktop()
   const { data: audioUrl, isLoading: audioLoading } = useAudioUrl(
     recording.s3Key,
     open,
@@ -161,8 +173,12 @@ export function RecordingCard({ recording }: { recording: Recording }) {
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
-          side="bottom"
-          className="h-[100dvh] overflow-hidden sm:max-w-none"
+          side={isDesktop ? "left" : "bottom"}
+          className={
+            isDesktop
+              ? "w-[min(600px,80vw)] max-w-none overflow-hidden"
+              : "h-[100dvh] overflow-hidden sm:max-w-none"
+          }
         >
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>
