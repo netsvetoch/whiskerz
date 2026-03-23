@@ -2,6 +2,7 @@ import {
   DAVClient,
   DAVNamespaceShort,
   type DAVCalendar,
+  type DAVObject,
 } from "tsdav"
 import type { SyncConfig } from "./types"
 
@@ -92,16 +93,30 @@ export async function putJournal(
   config: SyncConfig,
   uid: string,
   icalString: string,
+  etag?: string,
 ): Promise<void> {
   const client = createCaldavClient(config)
   await client.login()
   const calendar = await findCalendar(client, config.caldavCalendar)
 
-  await client.createCalendarObject({
-    calendar,
-    filename: `${uid}.ics`,
-    iCalString: icalString,
-  })
+  if (etag) {
+    const calUrl = calendar.url.endsWith("/")
+      ? calendar.url
+      : calendar.url + "/"
+    await client.updateCalendarObject({
+      calendarObject: {
+        url: `${calUrl}${uid}.ics`,
+        etag,
+        data: icalString,
+      } as DAVObject,
+    })
+  } else {
+    await client.createCalendarObject({
+      calendar,
+      filename: `${uid}.ics`,
+      iCalString: icalString,
+    })
+  }
 }
 
 export async function deleteJournal(

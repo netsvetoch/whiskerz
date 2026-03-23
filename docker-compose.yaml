@@ -1,0 +1,6 @@
+services:
+  whiskerz:
+    image: netsvetoch/whiskerz:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"

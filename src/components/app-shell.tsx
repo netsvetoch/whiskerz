@@ -2,6 +2,7 @@ import { Outlet } from "react-router"
 import { Header } from "@/components/header"
 import { BottomNav } from "@/components/bottom-nav"
 import { RecordFab } from "@/components/record-fab"
+import { PwaUpdateDialog } from "@/components/pwa-update-dialog"
 
 export function AppShell() {
   return (
@@ -12,6 +13,7 @@ export function AppShell() {
       </main>
       <RecordFab />
       <BottomNav />
+      <PwaUpdateDialog />
     </div>
   )
 }

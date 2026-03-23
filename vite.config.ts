@@ -1,40 +1,58 @@
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig, loadEnv } from "vite"
+import { VitePWA } from "vite-plugin-pwa"
+import { defineConfig } from "vite"
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "")
-
-  const apiUrl = env.API_URL || "http://localhost:9000"
-  const username = env.API_USERNAME
-  const password = env.API_PASSWORD
-
-  const headers: Record<string, string> = {}
-  if (username && password) {
-    headers["Authorization"] =
-      "Basic " + Buffer.from(`${username}:${password}`).toString("base64")
-  }
-
-  const proxyConfig = {
-    target: apiUrl,
-    changeOrigin: true,
-    headers,
-  }
-
-  return {
-    plugins: [react(), tailwindcss()],
+export default defineConfig({
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        registerType: "prompt",
+        workbox: {
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          navigateFallback: "index.html",
+        },
+        manifest: {
+          name: "Whiskerz",
+          short_name: "Whiskerz",
+          description: "Speech recognition powered by Whisper",
+          theme_color: "#2F65CD",
+          background_color: "#09090b",
+          display: "standalone",
+          scope: "/",
+          start_url: "/",
+          icons: [
+            {
+              src: "/pwa-64x64.png",
+              sizes: "64x64",
+              type: "image/png",
+            },
+            {
+              src: "/pwa-192x192.png",
+              sizes: "192x192",
+              type: "image/png",
+            },
+            {
+              src: "/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+            },
+            {
+              src: "/maskable-icon-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
       },
     },
-    server: {
-      proxy: {
-        "/asr": proxyConfig,
-        "/detect-language": proxyConfig,
-      },
-    },
-  }
 })

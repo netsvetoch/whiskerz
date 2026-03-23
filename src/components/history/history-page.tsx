@@ -1,12 +1,14 @@
 import { useLiveQuery } from "dexie-react-hooks"
 import { AnimatePresence, motion } from "motion/react"
+import { Link } from "react-router"
 import { db } from "@/lib/db"
 import { RecordingCard } from "@/components/history/recording-card"
 import { NetworkAlert } from "@/components/network-alert"
 import { useSync } from "@/hooks/use-sync"
 import { useUploadQueue } from "@/hooks/use-upload-queue"
 import { useDeleteQueue } from "@/hooks/use-delete-queue"
-import { MicIcon } from "lucide-react"
+import { isAsrConfigured } from "@/hooks/use-asr-server"
+import { MicIcon, SettingsIcon } from "lucide-react"
 
 export function HistoryPage() {
   const { config: syncConfig, state: syncState, syncNow } = useSync()
@@ -33,6 +35,21 @@ export function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
+      {!isAsrConfigured() && (
+        <Link
+          to="/settings"
+          className="flex items-start gap-3 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-700 dark:text-blue-400"
+        >
+          <SettingsIcon className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="font-medium">ASR server not configured</p>
+            <p className="mt-0.5 text-xs opacity-80">
+              Set the Whisper ASR server address in settings to enable
+              transcription.
+            </p>
+          </div>
+        </Link>
+      )}
       {!online && pending > 0 && <NetworkAlert pending={pending} />}
       <AnimatePresence initial={false}>
         {recordings.map((recording) => (

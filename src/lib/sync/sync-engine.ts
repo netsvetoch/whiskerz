@@ -114,23 +114,29 @@ export async function syncAll(
       }
 
       // Push phase: upload local recordings that need syncing
-      const remoteIds = new Set(
+      const remoteById = new Map(
         remoteEntries
-          .map((e) => parseVJournal(e.data)?.recording.id)
-          .filter(Boolean),
+          .map((e) => {
+            const parsed = parseVJournal(e.data)
+            return parsed ? ([parsed.recording.id, e.etag] as const) : null
+          })
+          .filter((x): x is [string, string | undefined] => x !== null),
       )
 
       const updatedRecordings = getRecordings()
       for (const rec of updatedRecordings) {
         if (rec.status === "processing") continue
 
+        const remoteEtag = remoteById.get(rec.id)
+        const existsRemotely = remoteById.has(rec.id)
+
         const needsPush =
-          !remoteIds.has(rec.id) ||
+          !existsRemotely ||
           (rec.updatedAt && (!rec.syncedAt || rec.updatedAt > rec.syncedAt))
 
         if (needsPush) {
           const ical = buildVJournal(rec, rec.s3Key || "")
-          await putJournal(config, rec.id, ical)
+          await putJournal(config, rec.id, ical, existsRemotely ? remoteEtag : undefined)
 
           await db.recordings.update(rec.id, {
             syncedAt: new Date().toISOString(),

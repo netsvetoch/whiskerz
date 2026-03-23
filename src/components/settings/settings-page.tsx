@@ -1,7 +1,9 @@
 import { useTheme } from "@/components/theme-provider"
 import { TranscriptionSettings } from "@/components/transcription-settings"
 import { SyncSettings } from "@/components/settings/sync-settings"
+import { AsrServerSettings } from "@/components/settings/asr-server-settings"
 import { useSettings } from "@/hooks/use-settings"
+import { useAsrServer } from "@/hooks/use-asr-server"
 import { useSync } from "@/hooks/use-sync"
 import { db } from "@/lib/db"
 import { deleteRecordingRemote } from "@/lib/sync/sync-engine"
@@ -20,6 +22,7 @@ import { Trash2Icon } from "lucide-react"
 
 export function SettingsPage() {
   const [settings, setSettings] = useSettings()
+  const [asrServer, setAsrServer] = useAsrServer()
   const { theme, setTheme } = useTheme()
   const { config: syncConfig, setConfig: setSyncConfig, state: syncState, syncNow } = useSync()
 
@@ -63,6 +66,15 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">ASR Server</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AsrServerSettings config={asrServer} onChange={setAsrServer} />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Default Transcription Settings</CardTitle>

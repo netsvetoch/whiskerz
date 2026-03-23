@@ -57,14 +57,20 @@ async function processQueue() {
       continue
     }
 
-    // Already transcribed (e.g. page reloaded after ASR but before queue cleanup)
-    // or errored — skip ASR, but still try pending S3 upload
-    if (recording.status === "done" || recording.status === "error") {
+    // Already transcribed — just finish S3 upload
+    if (recording.status === "done") {
       if (await tryS3Upload(item, recording)) {
         await db.audioQueue.delete(item.recordingId)
       }
       continue
     }
+
+    // Pending transcription (includes "processing" and "error" retries)
+    await db.recordings.update(item.recordingId, {
+      status: "processing",
+      errorMessage: undefined,
+      updatedAt: new Date().toISOString(),
+    })
 
     try {
       const ext = item.blob.type.includes("mp4") ? "mp4" : "webm"
@@ -108,21 +114,23 @@ async function processQueue() {
           updatedAt: new Date().toISOString(),
         })
         toast.error("Transcription failed", { description: msg })
-      } else {
-        const resultText =
-          typeof data === "string" ? data : JSON.stringify(data, null, 2)
-        const title = (typeof data === "string" ? data : "")
-          .slice(0, 60)
-          .trim()
-
-        await db.recordings.update(item.recordingId, {
-          status: "done",
-          result: resultText,
-          title: title || undefined,
-          updatedAt: new Date().toISOString(),
-        })
-        toast.success("Transcription complete")
+        // Keep in queue — will retry on next pass
+        break
       }
+
+      const resultText =
+        typeof data === "string" ? data : JSON.stringify(data, null, 2)
+      const title = (typeof data === "string" ? data : "")
+        .slice(0, 60)
+        .trim()
+
+      await db.recordings.update(item.recordingId, {
+        status: "done",
+        result: resultText,
+        title: title || undefined,
+        updatedAt: new Date().toISOString(),
+      })
+      toast.success("Transcription complete")
 
       // Try S3 upload; keep blob in queue if it fails
       if (await tryS3Upload(item, fresh)) {

@@ -258,7 +258,10 @@ export function RecordingCard({
           <div className="flex w-full items-start justify-between text-left">
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-2">
-                {isProcessing && (
+                {isProcessing && online && (
+                  <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                )}
+                {isProcessing && !online && (
                   <CloudUploadIcon className="size-4 shrink-0 text-muted-foreground" />
                 )}
                 {recording.status === "error" && (
@@ -273,9 +276,6 @@ export function RecordingCard({
                 <Badge variant="outline" className="text-[10px]">
                   {recording.outputFormat}
                 </Badge>
-                {(isProcessing && online) && (
-                  <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" />
-                )}
                 {syncConfig.enabled && <SyncIcon s3={s3} caldav={caldav} syncInProgress={syncInProgress} />}
               </div>
             </div>
