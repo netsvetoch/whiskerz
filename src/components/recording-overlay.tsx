@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { LoaderCircleIcon, SquareIcon } from "lucide-react"
 import { asrAsrPostMutation } from "@/shared/api/autogen/@tanstack/react-query.gen"
-import { useAudioRecorder } from "@/hooks/use-audio-recorder"
 import { useSettings } from "@/hooks/use-settings"
 import { recordingsCollection } from "@/lib/recordings-collection"
 import { Button } from "@/components/ui/button"
+import {
+  RecordingWaveform,
+  type RecordingWaveformHandle,
+} from "@/components/recording-waveform"
 
 function formatTime(ms: number): string {
   const totalSec = Math.floor(ms / 1000)
@@ -20,11 +23,12 @@ type RecordingOverlayProps = {
 }
 
 export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
-  const { isRecording, elapsedMs, error, startRecording, stopRecording } =
-    useAudioRecorder()
   const [settings] = useSettings()
   const [phase, setPhase] = useState<"recording" | "processing">("recording")
-  const startedRef = useRef(false)
+  const [elapsedMs, setElapsedMs] = useState(0)
+  const waveformRef = useRef<RecordingWaveformHandle>(null)
+  const startTimeRef = useRef(Date.now())
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const durationRef = useRef(0)
 
   const asrMutation = useMutation({
@@ -71,17 +75,16 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     },
   })
 
-  useEffect(() => {
-    if (startedRef.current) return
-    startedRef.current = true
-    startRecording().catch(() => {
-      onClose()
-    })
-  }, [startRecording, onClose])
+  const handleRecordStart = () => {
+    startTimeRef.current = Date.now()
+    timerRef.current = setInterval(() => {
+      setElapsedMs(Date.now() - startTimeRef.current)
+    }, 100)
+  }
 
-  const handleStop = async () => {
-    durationRef.current = elapsedMs
-    const blob = await stopRecording()
+  const handleRecordEnd = (blob: Blob) => {
+    if (timerRef.current) clearInterval(timerRef.current)
+
     if (blob.size === 0) {
       onClose()
       return
@@ -108,16 +111,33 @@ export function RecordingOverlay({ onClose }: RecordingOverlayProps) {
     })
   }
 
-  if (error) return null
+  const handleStop = () => {
+    durationRef.current = Date.now() - startTimeRef.current
+    waveformRef.current?.stop()
+  }
+
+  const handleError = (msg: string) => {
+    toast.error(msg)
+    onClose()
+  }
 
   return (
     <div className="bg-background/80 fixed inset-0 z-50 flex items-end backdrop-blur-sm">
       <div className="w-full rounded-t-2xl border-t bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        {phase === "recording" && isRecording ? (
+        {phase === "recording" ? (
           <div className="flex flex-col items-center gap-6">
             <div className="flex items-center gap-2">
               <span className="size-3 animate-pulse rounded-full bg-red-500" />
               <span className="text-sm font-medium">Recording...</span>
+            </div>
+
+            <div className="w-full px-4">
+              <RecordingWaveform
+                ref={waveformRef}
+                onRecordEnd={handleRecordEnd}
+                onError={handleError}
+                onStart={handleRecordStart}
+              />
             </div>
 
             <span className="font-mono text-4xl font-light tabular-nums">
